@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<title>AN FASHION DESIGNERS</title>
+<style>
+:root{--g:#d4af37;--bg:#0b0b0b;--c:#171717;--t:#f2f2f2;--m:#9a9a9a;--b:#2a2a2a;--r:#e5534b;--ok:#3fb950}
+@media(prefers-color-scheme:light){:root{--bg:#fafafa;--c:#fff;--t:#111;--m:#666;--b:#ddd;--g:#9a7b0a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.4 system-ui,sans-serif;padding-bottom:74px}
+header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--bg);border-bottom:1px solid var(--g);color:var(--g);z-index:2;font-family:Georgia,serif;letter-spacing:.5px}
+main{padding:14px}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:14px 4px;background:none;border:0;border-top:2px solid transparent;color:var(--m);font-size:13px}nav .on{color:var(--g);border-top-color:var(--g)}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}.grid b{display:block;font-size:20px;color:var(--g)}
+label{display:block;margin:0 0 10px;color:var(--m);font-size:13px}
+input,select,textarea{width:100%;margin-top:4px;padding:11px;border-radius:8px;border:1px solid var(--b);background:var(--bg);color:var(--t);font-size:15px}
+.b{width:100%;padding:13px;border:0;border-radius:10px;background:var(--g);color:#000;font-weight:700;font-size:15px;margin:6px 0}.b2{background:none;border:1px solid var(--g);color:var(--g)}
+.m{color:var(--m)}.er{color:var(--r)}.tag{background:var(--b);border-radius:20px;padding:2px 9px;font-size:12px;color:var(--g);white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.auth{padding:40px 20px;max-width:420px;margin:auto;text-align:center}.auth form{text-align:start}
+.logo{width:72px;height:72px;line-height:68px;margin:0 auto 10px;border:2px solid var(--g);border-radius:50%;color:var(--g);font:700 26px Georgia,serif}
+.auth h1{color:var(--g);font:700 20px Georgia,serif;letter-spacing:1px}a{color:var(--g);cursor:pointer}
+.ic{background:none;border:1px solid var(--g);color:var(--g);border-radius:8px;padding:5px 10px;margin-inline-start:6px}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--ok);color:#000;padding:10px 16px;border-radius:10px;display:none;z-index:9;max-width:90%}
+#toast.show{display:block}#toast.bad{background:var(--r);color:#fff}
+@media print{header,nav,.np{display:none!important}body{background:#fff;color:#000}.card{border-color:#999;background:#fff}}
+</style></head>
+<body><div id="app"></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
+<script>
+const sb=supabase.createClient('https://rremxcltncenvubafvkr.supabase.co','sb_publishable_iG2DxGrAT4vJU13MGTOVNw_bAsmZpVl');
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'PKR '+Number(n||0).toLocaleString('en-PK'),dmy=d=>d?String(d).slice(0,10).split('-').reverse().join('-'):'-';
+const sl=s=>String(s||'').replace(/_/g,' '),err=e=>`<p class="er">${esc(e.message||e)}</p>`;
+const ST=['new','confirmed','fabric_pending','cutting','stitching','finishing','quality_check','ready','delivered','cancelled'],TST=['cutting','stitching','finishing','quality_check','ready'];
+const TPL={mens_shalwar_kameez:['Length','Shoulder','Chest','Waist','Hip','Sleeve length','Armhole','Neck','Cuff','Shalwar length','Shalwar waist','Thigh','Knee','Bottom'],kurta_pajama:['Length','Shoulder','Chest','Waist','Hip','Sleeve length','Neck','Pajama length','Pajama waist','Bottom'],womens_suit:['Length','Shoulder','Bust','Waist','Hip','Sleeve length','Armhole','Neck','Shalwar length','Bottom'],custom:[]};
+const TABS={owner:['home','customers','orders','alerts'],manager:['home','customers','orders','alerts'],accountant:['home','orders','alerts'],tailor:['orders','alerts'],customer:['home','orders','alerts']};
+const T={en:{home:'Home',customers:'Customers',orders:'Orders',alerts:'Alerts'},ur:{home:'ہوم',customers:'گاہک',orders:'آرڈرز',alerts:'اطلاعات'}};
+const S={lang:localStorage.getItem('lang')||'en',tab:'home',user:null,p:null,rec:0};
+const t=k=>T[S.lang][k]||k,canOps=()=>['owner','manager'].includes(S.p.role);
+const inp=(l,n,ty='text',req=1,v='')=>`<label>${l}<input name="${n}" type="${ty}" ${ty=='number'?'step="any" min="0"':''} ${req?'required':''} value="${esc(v)}"></label>`;
+const box=(a,b)=>`<div class="card"><span class="m">${a}</span><b>${b}</b></div>`;
+function toast(m,bad){const e=$('#toast');e.textContent=m;e.className='show'+(bad?' bad':'');setTimeout(()=>e.className='',3500);}
+
+function authView(mode='in'){
+ $('#app').innerHTML=`<div class="auth"><div class="logo">AN</div><h1>AN FASHION DESIGNERS</h1><form id="af">${mode=='up'?inp('Full name','name'):''}${inp('Email','email','email')}${mode=='rs'?'':`<label>Password<input name="password" type="password" minlength="8" required></label>`}<button class="b">${{in:'Log in',up:'Create account',rs:'Send reset link'}[mode]}</button></form><p class="m"><a onclick="authView('in')">Log in</a> · <a onclick="authView('up')">Create account</a> · <a onclick="authView('rs')">Forgot password</a></p></div>`;
+ $('#af').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));let r;
+  if(mode=='in')r=await sb.auth.signInWithPassword({email:v.email,password:v.password});
+  else if(mode=='up')r=await sb.auth.signUp({email:v.email,password:v.password,options:{data:{full_name:v.name}}});
+  else r=await sb.auth.resetPasswordForEmail(v.email,{redirectTo:location.origin+location.pathname});
+  if(r.error)return toast(r.error.message,1);
+  if(mode=='rs')return toast('Reset link sent. Check your email.');
+  if(r.data.session)boot();else toast('Check your email to confirm your account.');};
+}
+function recoverView(){
+ $('#app').innerHTML=`<div class="auth"><div class="logo">AN</div><h1>New password</h1><form id="rf"><label>New password<input name="p" type="password" minlength="8" required></label><button class="b">Save password</button></form></div>`;
+ $('#rf').onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.updateUser({password:new FormData(e.target).get('p')});if(error)return toast(error.message,1);S.rec=0;toast('Password changed');boot();};
+}
+async function boot(){
+ if(S.rec)return;
+ const{data:{session}}=await sb.auth.getSession();
+ if(!session)return authView();
+ S.user=session.user;
+ const{data,error}=await sb.from('profiles').select('*').eq('id',S.user.id).single();
+ if(error||!data){await sb.auth.signOut();return authView();}
+ S.p=data;go(TABS[data.role][0]);
+}
+function shell(){
+ const tabs=TABS[S.p.role]||['alerts'];
+ $('#app').innerHTML=`<header><b>AN FASHION DESIGNERS</b><span><button class="ic" onclick="setLang()">${S.lang=='en'?'اردو':'EN'}</button><button class="ic" onclick="sb.auth.signOut()">Log out</button></span></header><main id="main"></main><nav>${tabs.map(k=>`<button id="n-${k}" onclick="go('${k}')">${t(k)}</button>`).join('')}</nav>`;
+}
+function setLang(){S.lang=S.lang=='en'?'ur':'en';localStorage.setItem('lang',S.lang);document.documentElement.dir=S.lang=='ur'?'rtl':'ltr';shell();go(S.tab);}
+function go(tab){
+ S.tab=tab;if(!$('#main'))shell();
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.id=='n-'+tab));
+ $('#main').innerHTML='<p class="m">Loading…</p>';
+ ({home:vHome,customers:()=>vCustomers(),orders:vOrders,alerts:vAlerts})[tab]();
+}
+
+async function vHome(){
+ const m=$('#main');
+ if(S.p.role=='customer'){
+  const{data,error}=await sb.from('orders').select('status,remaining_payment');if(error)return m.innerHTML=err(error);
+  const due=data.filter(o=>o.status!='cancelled').reduce((a,o)=>a+Number(o.remaining_payment),0);
+  return m.innerHTML=`<h2>Welcome ${esc(S.p.full_name)}</h2><div class="grid">${box('My orders',data.length)}${box('Balance due',money(due))}</div>`;
+ }
+ const{data:d,error}=await sb.rpc('dashboard_summary');if(error)return m.innerHTML=err(error);
+ const L=[['Customers',d.total_customers],['Orders today',d.orders_today],['Pending',d.pending_orders],['In production',d.in_production],['Ready',d.ready_orders],['Delivered',d.completed_orders],['Low stock items',d.low_stock_items]];
+ if(d.sales_today!==undefined)L.push(['Sales today',money(d.sales_today)],['Sales this month',money(d.sales_month)],['Expenses this month',money(d.expenses_month)],['Outstanding',money(d.outstanding_payments)],['Net profit this month',money(d.net_profit_month)]);
+ m.innerHTML=`<h2>Dashboard</h2><div class="grid">${L.map(x=>box(...x)).join('')}</div>`;
+}
+
+async function vCustomers(q=''){
+ let k=sb.from('customers').select('id,customer_code,full_name,mobile,category').order('created_at',{ascending:false}).limit(50);
+ q=q.replace(/[,()%*]/g,'');if(q)k=k.or(`full_name.ilike.%${q}%,mobile.ilike.%${q}%`);
+ const{data,error}=await k,m=$('#main');if(error)return m.innerHTML=err(error);
+ m.innerHTML=`<div class="row"><h2>${t('customers')}</h2>${canOps()?`<button class="ic" onclick="vCustForm()">+ New</button>`:''}</div><form id="sq"><input id="q" placeholder="Search name or mobile" value="${esc(q)}"></form><br>${data.map(c=>`<div class="card" onclick="vCust('${c.id}')"><div class="row"><b>${esc(c.full_name)}</b><span class="tag">${esc(c.customer_code)}</span></div><div class="m">${esc(c.mobile)} · ${esc(c.category)}</div></div>`).join('')||'<p class="m">No customers yet. Tap + New to add one.</p>'}`;
+ $('#sq').onsubmit=e=>{e.preventDefault();vCustomers($('#q').value)};
+}
+function vCustForm(){
+ $('#main').innerHTML=`<h2>New customer</h2><form id="f">${inp('Full name','full_name')}${inp('Mobile','mobile','tel')}${inp('WhatsApp','whatsapp','tel',0)}${inp('Address','address','text',0)}<label>Category<select name="category"><option value="men">Men</option><option value="women">Women</option><option value="kids">Kids</option></select></label><label>Customer type<select name="customer_type"><option>regular</option><option>vip</option><option>wholesale</option></select></label><button class="b">Save customer</button></form>`;
+ $('#f').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));v.created_by=S.user.id;const{error}=await sb.from('customers').insert(v);if(error)return toast(error.message,1);toast('Customer saved');go('customers');};
+}
+async function vCust(id){
+ const[c,ms,os]=await Promise.all([sb.from('customers').select('*').eq('id',id).single(),sb.from('measurements').select('*').eq('customer_id',id).order('measured_at',{ascending:false}),sb.from('orders').select('id,order_number,status,remaining_payment').eq('customer_id',id).order('created_at',{ascending:false})]);
+ const m=$('#main');if(c.error)return m.innerHTML=err(c.error);const x=c.data;
+ m.innerHTML=`<p class="np"><a onclick="go('customers')">← Customers</a></p><div class="card"><b>${esc(x.full_name)}</b> <span class="tag">${esc(x.customer_code)}</span><p>${esc(x.mobile)}<br>${esc(x.address)}</p><span class="m">${esc(x.category)} · ${esc(x.customer_type)}</span></div>
+ ${canOps()?`<div class="grid np"><button class="b" onclick="vMeasForm('${id}')">+ Measurement</button><button class="b" onclick="vOrderForm('${id}')">+ Order</button></div>`:''}
+ <h3>Measurements</h3>${(ms.data||[]).map(a=>`<div class="card"><div class="row"><b>${esc(a.profile_name)}</b><span class="m">${dmy(a.measured_at)}</span></div><div class="m">${sl(a.template)} (inches)</div><div>${Object.entries(a.fields).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join(' · ')}</div></div>`).join('')||'<p class="m">No measurements yet.</p>'}
+ <h3>Orders</h3>${(os.data||[]).map(o=>`<div class="card" onclick="vOrder('${o.id}')"><div class="row"><b>${esc(o.order_number)}</b><span class="tag">${sl(o.status)}</span></div><span class="m">${money(o.remaining_payment)} left</span></div>`).join('')||'<p class="m">No orders yet.</p>'}`;
+}
+function vMeasForm(cid){
+ $('#main').innerHTML=`<h2>New measurement (inches)</h2><form id="f"><label>Template<select id="tp">${Object.keys(TPL).map(k=>`<option value="${k}">${sl(k)}</option>`).join('')}</select></label>${inp('Profile name','profile_name','text',1,'Main')}<div id="fl"></div><label>Notes<textarea name="notes"></textarea></label><button class="b">Save measurement</button></form>`;
+ const draw=()=>{const k=$('#tp').value;$('#fl').innerHTML=k=='custom'?'<label>Custom fields, one per line as name=value<textarea id="cf" rows="5"></textarea></label>':TPL[k].map(n=>`<label>${n}<input data-f="${n}" type="number" step="any" min="0"></label>`).join('');};
+ $('#tp').onchange=draw;draw();
+ $('#f').onsubmit=async e=>{e.preventDefault();const fields={};
+  document.querySelectorAll('[data-f]').forEach(i=>{if(i.value!=='')fields[i.dataset.f]=+i.value;});
+  if($('#cf'))$('#cf').value.split('\n').forEach(l=>{const[a,b]=l.split('=');if(a&&b&&!isNaN(+b))fields[a.trim()]=+b;});
+  if(!Object.keys(fields).length)return toast('Enter at least one measurement.',1);
+  const f=new FormData(e.target),{error}=await sb.from('measurements').insert({customer_id:cid,template:$('#tp').value,profile_name:f.get('profile_name'),notes:f.get('notes'),fields,created_by:S.user.id});
+  if(error)return toast(error.message,1);toast('Measurement saved');vCust(cid);};
+}
+
+async function vOrders(){
+ const{data,error}=await sb.from('orders').select('id,order_number,status,remaining_payment,delivery_date,customers(full_name)').order('created_at',{ascending:false}).limit(50);
+ const m=$('#main');if(error)return m.innerHTML=err(error);const mo=S.p.role!='tailor';
+ m.innerHTML=`<div class="row"><h2>${t('orders')}</h2>${canOps()?`<button class="ic" onclick="vOrderForm()">+ New</button>`:''}</div>${data.map(o=>`<div class="card" onclick="vOrder('${o.id}')"><div class="row"><b>${esc(o.order_number)}</b><span class="tag">${sl(o.status)}</span></div><div>${esc(o.customers?.full_name)}</div><div class="row m"><span>Delivery ${dmy(o.delivery_date)}</span>${mo?`<span>${money(o.remaining_payment)} left</span>`:''}</div></div>`).join('')||'<p class="m">No orders yet.</p>'}`;
+}
+async function vOrderForm(cid){
+ const[cs,ts]=await Promise.all([sb.from('customers').select('id,full_name,mobile').order('full_name').limit(300),sb.from('profiles').select('id,full_name').eq('role','tailor')]);
+ $('#main').innerHTML=`<h2>New order</h2><form id="f"><label>Customer<select name="customer_id" required>${(cs.data||[]).map(x=>`<option value="${x.id}" ${x.id==cid?'selected':''}>${esc(x.full_name)} · ${esc(x.mobile)}</option>`).join('')}</select></label><label>Clothing category<select name="category">${Object.keys(TPL).map(k=>`<option value="${k}">${sl(k)}</option>`).join('')}</select></label>${inp('Design reference','design_reference','text',0)}${inp('Fabric details','fabric_details','text',0)}${inp('Quantity','quantity','number',1,1)}${inp('Stitching charges','stitching','number',1,0)}${inp('Fabric cost','fabric','number',1,0)}${inp('Additional charges','extra','number',1,0)}${inp('Advance payment','advance','number',1,0)}${inp('Delivery date','delivery','date',0)}<label>Assigned tailor<select name="tailor"><option value="">None yet</option>${(ts.data||[]).map(x=>`<option value="${x.id}">${esc(x.full_name||'Tailor')}</option>`).join('')}</select></label><button class="b">Create order</button></form>`;
+ $('#f').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),n=k=>+v[k]||0;
+  const{data:o,error}=await sb.from('orders').insert({customer_id:v.customer_id,assigned_tailor:v.tailor||null,stitching_charges:n('stitching'),fabric_cost:n('fabric'),additional_charges:n('extra'),delivery_date:v.delivery||null,created_by:S.user.id}).select().single();
+  if(error)return toast(error.message,1);
+  const{data:ms}=await sb.from('measurements').select('id').eq('customer_id',v.customer_id).eq('template',v.category).order('measured_at',{ascending:false}).limit(1);
+  const r2=await sb.from('order_items').insert({order_id:o.id,category:v.category,design_reference:v.design_reference,fabric_details:v.fabric_details,quantity:Math.max(1,parseInt(v.quantity)||1),measurement_id:ms?.[0]?.id||null});
+  if(r2.error)toast(r2.error.message,1);
+  if(n('advance')>0){const r3=await sb.from('payments').insert({order_id:o.id,amount:n('advance'),payment_type:'advance'});if(r3.error)toast(r3.error.message,1);}
+  toast('Order '+o.order_number+' created');vOrder(o.id);};
+}
+async function vOrder(id){
+ const{data:o,error}=await sb.from('orders').select('*,customers(full_name,mobile),order_items(*),payments(receipt_no,amount,method,paid_at)').eq('id',id).single();
+ const m=$('#main');if(error)return m.innerHTML=err(error);
+ const r=S.p.role,mo=r!='tailor',it=o.order_items[0]||{},opts=(r=='tailor'?TST:ST).map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('');
+ m.innerHTML=`<p class="np"><a onclick="go('orders')">← Orders</a></p><div class="card"><div class="row"><b>${esc(o.order_number)}</b><span class="tag">${sl(o.status)}</span></div><p>${esc(o.customers?.full_name)} · ${esc(o.customers?.mobile)}</p><p class="m">${sl(it.category)} · Qty ${it.quantity||1}<br>${esc(it.design_reference)}<br>${esc(it.fabric_details)}<br>Delivery ${dmy(o.delivery_date)}</p>${mo?`<div class="row"><span>Total</span><b>${money(o.total_price)}</b></div><div class="row"><span>Paid</span><b>${money(o.advance_payment)}</b></div><div class="row"><span>Remaining</span><b>${money(o.remaining_payment)}</b></div>`:''}</div>
+ ${o.payments.length?`<div class="card"><b>Payments</b>${o.payments.map(p=>`<div class="row m"><span>${esc(p.receipt_no)} · ${dmy(p.paid_at)}</span><span>${money(p.amount)}</span></div>`).join('')}</div>`:''}
+ ${r=='customer'||r=='accountant'?'':`<form id="sf" class="np"><label>Status<select id="ss">${opts}</select></label><button class="b">Update status</button></form>`}
+ ${['owner','manager','accountant'].includes(r)?`<form id="pf" class="np"><label>Payment amount<input id="pa" type="number" min="1" step="any" required></label><label>Method<select id="pm"><option>cash</option><option>bank</option><option>easypaisa</option><option>jazzcash</option><option>other</option></select></label><button class="b">Receive payment</button></form>`:''}
+ <button class="b b2 np" onclick="print()">Print receipt</button>`;
+ if($('#sf'))$('#sf').onsubmit=async e=>{e.preventDefault();const s=$('#ss').value,{error}=r=='tailor'?await sb.rpc('tailor_update_status',{p_order:id,p_status:s}):await sb.from('orders').update({status:s}).eq('id',id);if(error)return toast(error.message,1);toast('Status updated');vOrder(id);};
+ if($('#pf'))$('#pf').onsubmit=async e=>{e.preventDefault();const a=+$('#pa').value,{error}=await sb.from('payments').insert({order_id:id,amount:a,method:$('#pm').value,payment_type:o.remaining_payment-a<=0?'final':'partial'});if(error)return toast(error.message,1);toast('Payment saved');vOrder(id);};
+}
+async function vAlerts(){
+ const{data,error}=await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(30),m=$('#main');if(error)return m.innerHTML=err(error);
+ m.innerHTML=`<h2>${t('alerts')}</h2>`+(data.map(n=>`<div class="card" style="${n.is_read?'':'border-color:var(--g)'}"><b>${esc(n.title)}</b><div class="m">${esc(n.body)}</div><small class="m">${dmy(n.created_at)}</small></div>`).join('')||'<p class="m">No notifications yet.</p>');
+ if(data.some(n=>!n.is_read))sb.from('notifications').update({is_read:true}).eq('user_id',S.user.id).eq('is_read',false).then(()=>{});
+}
+
+document.documentElement.dir=S.lang=='ur'?'rtl':'ltr';
+sb.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'){S.rec=1;recoverView();}if(ev=='SIGNED_OUT'){S.p=null;authView();}});
+boot();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
